@@ -39,6 +39,16 @@ enum MetadataFetcher {
         supportsSignedMetadata ? "application/json, application/jwt" : "application/json"
     }
 
+    /// The `Accept` header for the credential issuer's metadata under [mode]. With `.ignore`, the
+    /// verifier's `supportsSignedMetadata` decides, as before.
+    static func acceptHeader(mode: SignedMetadataRequirement, supportsSignedMetadata: Bool) -> String {
+        switch mode {
+        case .require: return "application/jwt"
+        case .prefer: return "application/jwt, application/json;q=0.9"
+        case .ignore: return acceptHeader(supportsSignedMetadata: supportsSignedMetadata)
+        }
+    }
+
     /// The `Accept-Language` header to send, or `nil` when the policy disables it.
     static func acceptLanguageHeader(policy: DiscoveryPolicy) -> String? {
         guard policy.sendAcceptLanguage else { return nil }
@@ -51,7 +61,7 @@ enum MetadataFetcher {
         url urlString: String,
         tag: String,
         policy: DiscoveryPolicy,
-        supportsSignedMetadata: Bool,
+        accept: String,
         session: URLSession
     ) async throws -> MetadataDocument {
         guard let url = URL(string: urlString) else {
@@ -60,8 +70,7 @@ enum MetadataFetcher {
 
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
-        request.setValue(acceptHeader(supportsSignedMetadata: supportsSignedMetadata),
-                         forHTTPHeaderField: "Accept")
+        request.setValue(accept, forHTTPHeaderField: "Accept")
         if let language = acceptLanguageHeader(policy: policy) {
             request.setValue(language, forHTTPHeaderField: "Accept-Language")
         }

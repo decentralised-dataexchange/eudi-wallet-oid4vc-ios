@@ -60,7 +60,9 @@ public struct AuthServerMetadataResolver {
             do {
                 let document = try await MetadataFetcher.fetch(
                     url: candidate.url, tag: "auth-server-metadata", policy: policy,
-                    supportsSignedMetadata: signedMetadataVerifier.supportsSignedMetadata,
+                    accept: MetadataFetcher.acceptHeader(
+                        supportsSignedMetadata: signedMetadataVerifier.supportsSignedMetadata
+                    ),
                     session: session
                 )
                 let body = try await payload(of: document, identifier: identifier)

@@ -5,6 +5,20 @@
 
 import Foundation
 
+/// Whether the wallet asks for, and accepts, signed Credential Issuer Metadata
+/// (OpenID4VCI 1.0 section 12.2.2 and 12.2.3).
+public enum SignedMetadataRequirement: String {
+    /// Asks for unsigned metadata (`Accept: application/json`). A signed document that arrives
+    /// anyway is still verified.
+    case ignore
+    /// Asks for either, signed first (`Accept: application/jwt, application/json;q=0.9`). A signed
+    /// document is verified; an unsigned one is used. If the issuer answers 406, the request is
+    /// repeated asking for JSON only.
+    case prefer
+    /// Asks for signed metadata only (`Accept: application/jwt`) and refuses an unsigned answer.
+    case require
+}
+
 /// What the SDK will accept when discovering issuer and authorization server metadata.
 ///
 /// Kept in one place so a rule can be tightened or relaxed without touching the resolution logic.
@@ -69,6 +83,10 @@ public struct DiscoveryPolicy {
     /// guard against a misbehaving endpoint returning something unreasonable.
     public var maxMetadataBytes: Int?
 
+    /// Whether the Credential Issuer Metadata must be signed. Applies to the credential issuer's
+    /// metadata only; the authorization server's metadata is always asked for as JSON.
+    public var signedMetadata: SignedMetadataRequirement
+
     public init(
         allowedSchemes: Set<String> = ["https", "http"],
         allowSuffixWellKnownFallback: Bool = true,
@@ -78,7 +96,8 @@ public struct DiscoveryPolicy {
         requireJSONContentType: Bool = false,
         sendAcceptLanguage: Bool = true,
         acceptLanguage: String? = nil,
-        maxMetadataBytes: Int? = nil
+        maxMetadataBytes: Int? = nil,
+        signedMetadata: SignedMetadataRequirement = .ignore
     ) {
         self.allowedSchemes = allowedSchemes
         self.allowSuffixWellKnownFallback = allowSuffixWellKnownFallback
@@ -89,6 +108,7 @@ public struct DiscoveryPolicy {
         self.sendAcceptLanguage = sendAcceptLanguage
         self.acceptLanguage = acceptLanguage
         self.maxMetadataBytes = maxMetadataBytes
+        self.signedMetadata = signedMetadata
     }
 
     func allows(scheme: String?) -> Bool {
