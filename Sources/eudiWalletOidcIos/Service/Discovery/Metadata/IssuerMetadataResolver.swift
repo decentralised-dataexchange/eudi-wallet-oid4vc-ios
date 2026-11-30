@@ -63,11 +63,7 @@ public struct IssuerMetadataResolver {
         for (index, url) in candidates.enumerated() {
             let form: WellKnownForm = url == insertionURL ? .insertion : .suffix
             do {
-                let document = try await MetadataFetcher.fetch(
-                    url: url, tag: "issuer-metadata", policy: policy,
-                    supportsSignedMetadata: signedMetadataVerifier.supportsSignedMetadata,
-                    session: session
-                )
+                let document = try await fetchDocument(url: url)
                 let body = try await payload(of: document, identifier: identifier)
                 let json = try Self.jsonObject(body)
                 let parser = try selectParser(json)
@@ -105,6 +101,28 @@ public struct IssuerMetadataResolver {
         )
     }
 
+    /// Fetches [url] with the `Accept` header for the policy's signed metadata mode.
+    ///
+    /// Under `.prefer`, an issuer without a signed document may refuse the request with 406 even
+    /// though `application/json` was also accepted, so the request is repeated once asking for
+    /// JSON only.
+    private func fetchDocument(url: String) async throws -> MetadataDocument {
+        let accept = MetadataFetcher.acceptHeader(
+            mode: policy.signedMetadata,
+            supportsSignedMetadata: signedMetadataVerifier.supportsSignedMetadata
+        )
+        do {
+            return try await MetadataFetcher.fetch(
+                url: url, tag: "issuer-metadata", policy: policy, accept: accept, session: session
+            )
+        } catch DiscoveryError.fetchFailed(status: 406, _) where policy.signedMetadata == .prefer {
+            return try await MetadataFetcher.fetch(
+                url: url, tag: "issuer-metadata", policy: policy,
+                accept: "application/json", session: session
+            )
+        }
+    }
+
     /// A signed document reaches the verifier; anything else is used as-is.
     ///
     /// The JWT check is on shape as well as media type: a JWT served as `application/json` must
@@ -114,6 +132,9 @@ public struct IssuerMetadataResolver {
             let jwt = String(data: document.body, encoding: .utf8)?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             return try await signedMetadataVerifier.verify(jwt: jwt, expectedIssuerIdentifier: identifier)
+        }
+        if policy.signedMetadata == .require {
+            throw DiscoveryError.signedMetadataRejected("This issuer does not publish signed configuration")
         }
         if policy.requireJSONContentType, !document.isJSONMediaType {
             throw DiscoveryError.notJSON(contentType: document.contentType)
