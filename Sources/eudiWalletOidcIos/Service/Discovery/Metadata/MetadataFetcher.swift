@@ -85,8 +85,14 @@ enum MetadataFetcher {
 
         let http = response as? HTTPURLResponse
         if let status = http?.statusCode, status >= 400 {
-            let body = String(data: data, encoding: .utf8)
-            let detail = (body?.isEmpty == false && (body?.count ?? 0) <= 512) ? body : nil
+            // The same reading of an error body as every other request, so the user sees the
+            // issuer's description rather than its raw JSON.
+            let message = data.isEmpty ? nil : ErrorHandler.processError(
+                data: data,
+                contentType: http?.mimeType,
+                httpStatus: status
+            )?.message
+            let detail = message?.isEmpty == false ? message : nil
             throw DiscoveryError.fetchFailed(status: status, detail: detail)
         }
         if let limit = policy.maxMetadataBytes, data.count > limit {
