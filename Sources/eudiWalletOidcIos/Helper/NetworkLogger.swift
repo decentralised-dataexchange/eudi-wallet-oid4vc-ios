@@ -38,12 +38,25 @@ public enum NetworkLogger {
         logRequest(tag, request)
         let start = Date()
         do {
-            let (data, response) = try await session.data(for: request)
+            let (data, response) = try await dataRetryingLostConnection(for: request, session: session)
             logResponse(tag, request, data: data, response: response, error: nil, started: start)
             return (data, response)
         } catch {
             logResponse(tag, request, data: nil, response: nil, error: error, started: start)
             throw error
+        }
+    }
+
+    /// iOS closes an app's connections while it is suspended, for example while the user signs
+    /// in in the browser. The first request after the app comes back can go out on one of those
+    /// connections and fail with `networkConnectionLost` before it reaches the server; it is sent
+    /// once more, on a new connection.
+    private static func dataRetryingLostConnection(for request: URLRequest,
+                                                   session: URLSession) async throws -> (Data, URLResponse) {
+        do {
+            return try await session.data(for: request)
+        } catch let error as URLError where error.code == .networkConnectionLost {
+            return try await session.data(for: request)
         }
     }
 
