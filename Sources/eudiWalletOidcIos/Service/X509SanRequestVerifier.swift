@@ -256,6 +256,11 @@ public class X509SanRequestVerifier {
         }
         func asn1Integer(_ data: Data) -> Data {
             var bytes = Array(data)
+            // DER integers are minimal: drop the leading zero bytes of the fixed-width value,
+            // or the verifier rejects about one signature in 250.
+            while bytes.count > 1 && bytes.first == 0 {
+                bytes.removeFirst()
+            }
             // Add a leading zero if the MSB is set (to avoid it being interpreted as negative)
             if let first = bytes.first, first & 0x80 != 0 {
                 bytes.insert(0, at: 0)
