@@ -90,6 +90,20 @@ func buildDeviceAuthenticationBytes(
     return encodeCBOR(tagged)
 }
 
+/// DeviceAuthenticationBytes over a `SessionTranscript`, embedding its encoded bytes unchanged. A
+/// transcript received from the session layer must not be re-encoded: any difference in encoding
+/// would break the reader's signature check.
+func buildDeviceAuthenticationBytes(sessionTranscript: SessionTranscript, docType: String,
+                                    deviceNameSpacesBytes: CBOR) -> [UInt8] {
+    // DeviceAuthentication = ["DeviceAuthentication", SessionTranscript, DocType, DeviceNameSpacesBytes]
+    var inner: [UInt8] = [0x84]
+    inner += encodeCBOR(.utf8String("DeviceAuthentication"))
+    inner += sessionTranscript.bytes
+    inner += encodeCBOR(.utf8String(docType))
+    inner += encodeCBOR(deviceNameSpacesBytes)
+    return encodeCBOR(.tagged(CBOR.Tag(rawValue: 24), .byteString(inner)))
+}
+
 // MARK: - COSE_Sign1 (ISO 18013-5 §9.1.3.6 / RFC 8152 §4.4)
 
 /// Builds the protected header bytes: { 1: -7 } (alg: ES256)

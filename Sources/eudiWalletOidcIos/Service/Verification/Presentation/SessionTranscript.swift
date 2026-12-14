@@ -14,7 +14,20 @@ import SwiftCBOR
 /// MUST be null." They differ in the handover.
 struct SessionTranscript {
     let array: CBOR
-    var bytes: [UInt8] { encodeCBOR(array) }
+    /// The transcript exactly as the session layer encoded it, when it came from outside (proximity).
+    /// Signatures then cover these bytes rather than a re-encoding of `array`.
+    var encoded: [UInt8]? = nil
+    var bytes: [UInt8] { encoded ?? encodeCBOR(array) }
+
+    /// ISO/IEC 18013-5 proximity: `SessionTranscriptBytes = #6.24(bstr .cbor SessionTranscript)` as the
+    /// session layer built it, with `SessionTranscript = [DeviceEngagementBytes, EReaderKeyBytes, Handover]`.
+    static func proximity(sessionTranscriptBytes: [UInt8]) throws -> SessionTranscript {
+        guard case let .tagged(tag, .byteString(inner))? = SafeCBOR.decode(sessionTranscriptBytes), tag.rawValue == 24,
+              let array = SafeCBOR.decode(inner), case let .array(items) = array, items.count == 3 else {
+            throw ProximityError.invalidSessionTranscript
+        }
+        return SessionTranscript(array: array, encoded: inner)
+    }
 
     /// B.2.6.1, redirect flows: `Handover = ["OpenID4VPHandover", sha256(OpenID4VPHandoverInfo)]`
     /// with `OpenID4VPHandoverInfo = [client_id, nonce, jwk_thumbprint or null, response_uri]`.

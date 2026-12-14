@@ -5,6 +5,8 @@ public struct ParsedDocRequest {
     public let docType: String
     public let requestedNamespaces: [String: [String: Bool]]
     public let readerAuth: CBOR?
+    /// The ItemsRequest as the bytes inside its tag 24: what `readerAuth` signs.
+    public var itemsRequestBytes: [UInt8]? = nil
 }
 
 public struct ParsedDeviceRequest {
@@ -85,7 +87,8 @@ public class DeviceRequestParser {
             docRequests.append(ParsedDocRequest(
                 docType: docType,
                 requestedNamespaces: requestedNamespaces,
-                readerAuth: readerAuth
+                readerAuth: readerAuth,
+                itemsRequestBytes: innerBytes
             ))
         }
 
